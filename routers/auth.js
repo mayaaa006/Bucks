@@ -13,6 +13,7 @@ router.post("/signup", async (req, res) => {
   const hash = await bcrypt.hash(password, saltRounds);
 
   // By unique field
+
   const user = await prisma.user.findUnique({
     where: { email: email },
   });
@@ -30,7 +31,8 @@ router.post("/signup", async (req, res) => {
         password: hash,
       },
     });
-
+    const token = createToken(user);
+    res.cookie("token", token, { httpOnly: true });
     res.status(200).json({
       success: true,
       message: "User data added successfully",
