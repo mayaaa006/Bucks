@@ -1,5 +1,6 @@
 import express from "express";
 import router from "./routers/auth.js";
+import groupsRouter from "./routers/groups.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 //app
@@ -18,6 +19,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", router);
+app.use("/api/groups", groupsRouter);
 
 app.listen(PORT, () => {
   console.log("port running on 5000");

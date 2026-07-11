@@ -19,4 +19,23 @@ model User {
   name     String
   email    String  @unique
   password String
+  posts GroupMember[]
+}
+
+model Group {
+  id Int @id @default(autoincrement())
+  name String
+  inviteCode String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  posts GroupMember[]
+}
+
+model GroupMember {
+  id Int @id @default(autoincrement())
+  memberName User @relation(fields: [memberId], references:[id])
+  memberId Int
+  groupName Group @relation(fields: [groupId], references:[id])
+  groupId Int
+  @@unique([memberId, groupId])
 }
