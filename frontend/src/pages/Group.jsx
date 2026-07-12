@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/axios";
 import Button from "../components/Button";
-import Expenses from "../components/Expenses"; // <--- Import your new component
+import Expenses from "../components/Expenses";
 import Balances from "../components/Balances";
+import SettleUp from "../components/SettleUp";
 
 export default function Group() {
   const { id } = useParams();
@@ -12,6 +13,10 @@ export default function Group() {
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // NEW: The Sync Engine. When this changes, all components refresh!
+  const [refreshKey, setRefreshKey] = useState(0);
+  const triggerRefresh = () => setRefreshKey((prev) => prev + 1);
 
   useEffect(() => {
     const loadData = async () => {
@@ -28,15 +33,13 @@ export default function Group() {
     loadData();
   }, [id]);
 
-  if (loading) {
+  if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center font-dela text-3xl uppercase">
         Loading Squad...
       </div>
     );
-  }
-
-  if (error || !group) {
+  if (error || !group)
     return (
       <div className="min-h-screen p-8 text-center">
         <h1 className="font-dela text-3xl mb-4">
@@ -47,7 +50,6 @@ export default function Group() {
         </Button>
       </div>
     );
-  }
 
   return (
     <div className="min-h-screen p-4 max-w-5xl mx-auto">
@@ -58,7 +60,7 @@ export default function Group() {
         ← Back to Squads
       </button>
 
-      {/* GROUP HEADER & MEMBERS */}
+      {/* GROUP HEADER */}
       <div className="bg-paper border-2 border-ink rounded-[32px] p-8 shadow-brutal">
         <h1 className="font-dela text-5xl uppercase mb-2">{group.name}</h1>
         <p className="font-space font-bold text-lg opacity-60">
@@ -81,9 +83,18 @@ export default function Group() {
         </div>
       </div>
 
-      {/* Plug in the Modular Expenses Component */}
-      <Balances group={group} />
-      <Expenses group={group} />
+      {/* Plug in the Modular Components with the Sync Engine */}
+      <Balances group={group} refreshKey={refreshKey} />
+      <SettleUp
+        group={group}
+        refreshKey={refreshKey}
+        onSettle={triggerRefresh}
+      />
+      <Expenses
+        group={group}
+        refreshKey={refreshKey}
+        onAddExpense={triggerRefresh}
+      />
     </div>
   );
 }

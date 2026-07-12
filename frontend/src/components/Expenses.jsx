@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "../api/axios";
 import Button from "./Button";
 
-export default function Expenses({ group }) {
+export default function Expenses({ group, refreshKey, onAddExpense }) {
   const [expenses, setExpenses] = useState([]);
   const [actionError, setActionError] = useState("");
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -18,7 +18,7 @@ export default function Expenses({ group }) {
 
   useEffect(() => {
     if (group?.id) fetchExpenses();
-  }, [group?.id]);
+  }, [group?.id, refreshKey]);
 
   const fetchExpenses = async () => {
     try {

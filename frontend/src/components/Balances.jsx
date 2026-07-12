@@ -2,7 +2,7 @@ import { useState, useEffect, useContext } from "react";
 import { api } from "../api/axios";
 import { AuthContext } from "../context/AuthContext"; // NEW: To get "You"
 
-export default function Balances({ group }) {
+export default function Balances({ group, refreshKey }) {
   const { user } = useContext(AuthContext); // NEW: Grab the logged-in user
   const [netBalances, setNetBalances] = useState([]);
   const [pairwiseDebts, setPairwiseDebts] = useState([]);
@@ -11,7 +11,7 @@ export default function Balances({ group }) {
 
   useEffect(() => {
     if (group?.id) fetchBalances();
-  }, [group?.id]);
+  }, [group?.id, refreshKey]);
 
   const fetchBalances = async () => {
     try {
