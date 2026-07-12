@@ -12,6 +12,7 @@ router.post("/", requireAuth, async (req, res) => {
     data: {
       name: name,
       inviteCode: id,
+      createdBy: req.id,
     },
   });
 
@@ -74,6 +75,78 @@ router.get("/", requireAuth, async (req, res) => {
     return membership.groupName;
   });
   res.status(200).json({ groups: groups });
+});
+
+router.get("/:id", requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const group = await prisma.group.findUnique({
+    where: { id: Number(req.params.id) },
+    include: {
+      posts: {
+        include: {
+          memberName: {
+            select: { id: true, name: true, email: true },
+          },
+        },
+      },
+    },
+  });
+  if (!group) {
+    return res.status(404).json({ success: false, message: "Group not found" });
+  }
+  const members = group.posts.map((member) => {
+    return member.memberName;
+  });
+  res.status(200).json({
+    id: group.id,
+    name: group.name,
+    inviteCode: group.inviteCode,
+    members: members,
+  });
+});
+
+router.delete("/:id/members/:userId", requireAuth, async (req, res) => {
+  const groupId = Number(req.params.id);
+  const userId = Number(req.params.userId);
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+
+  if (!group) {
+    return res.status(404).json({ success: false, message: "Group not found" });
+  }
+
+  if (req.id === group.createdBy) {
+    const deleted = await prisma.groupMember.delete({
+      where: {
+        memberId_groupId: {
+          memberId: userId,
+          groupId: groupId,
+        },
+      },
+    });
+
+    res.status(200).json({ success: true, message: "Member removed" });
+  } else {
+    return res.status(403).json({ success: false, message: "Forbidden" });
+  }
+});
+
+router.delete("/:id", requireAuth, async (req, res) => {
+  const groupId = Number(req.params.id);
+  const group = await prisma.group.findUnique({ where: { id: groupId } });
+
+  if (!group) {
+    return res.status(404).json({ success: false, message: "Group not found" });
+  }
+
+  if (req.id === group.createdBy) {
+    await prisma.$transaction([
+      prisma.groupMember.deleteMany({ where: { groupId: groupId } }),
+      prisma.group.delete({ where: { id: groupId } }),
+    ]);
+    res.status(200).json({ success: true, message: "Group Deleted" });
+  } else {
+    return res.status(403).json({ success: false, message: "Forbidden" });
+  }
 });
 
 export default router;

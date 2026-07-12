@@ -19,7 +19,8 @@ model User {
   name     String
   email    String  @unique
   password String
-  posts GroupMember[]
+  memberships GroupMember[]
+  createdGroups Group[]
 }
 
 model Group {
@@ -28,6 +29,9 @@ model Group {
   inviteCode String @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  createdBy  Int
+  creator    User     @relation(fields: [createdBy], references: [id])
+
   posts GroupMember[]
 }
 
