@@ -13,7 +13,7 @@ export default function Expenses({ group }) {
     splitBetween: [],
   });
 
-  // NEW: State for tracking which expense is being deleted
+  // State for tracking which expense is being deleted
   const [expenseToDelete, setExpenseToDelete] = useState(null);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function Expenses({ group }) {
           <input
             type="number"
             step="0.01"
-            placeholder="Total Amount ($)"
+            placeholder="Total Amount (Rs.)"
             required
             className="p-4 rounded-xl border-2 border-ink font-space font-bold focus:outline-none focus:shadow-brutal-sm"
             value={expenseForm.amount}
@@ -218,7 +218,7 @@ export default function Expenses({ group }) {
                   </h3>
                   {/* Safely mapped to Number() */}
                   <p className="font-space font-bold text-2xl">
-                    ${Number(exp.amount).toFixed(2)}
+                    Rs. {Number(exp.amount).toFixed(2)}
                   </p>
                 </div>
                 <p className="font-space font-bold opacity-80 mb-3">
@@ -235,7 +235,7 @@ export default function Expenses({ group }) {
                       className="bg-white border-2 border-ink px-3 py-1 rounded-lg font-space font-bold text-sm shadow-brutal-sm"
                     >
                       {/* Safely mapped to Number() */}
-                      {getMemberName(split.userId)}: $
+                      {getMemberName(split.userId)}: Rs.
                       {Number(split.amountOwed).toFixed(2)}
                     </span>
                   ))}

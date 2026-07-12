@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/axios";
 import Button from "../components/Button";
 import Expenses from "../components/Expenses"; // <--- Import your new component
+import Balances from "../components/Balances";
 
 export default function Group() {
   const { id } = useParams();
@@ -81,6 +82,7 @@ export default function Group() {
       </div>
 
       {/* Plug in the Modular Expenses Component */}
+      <Balances group={group} />
       <Expenses group={group} />
     </div>
   );

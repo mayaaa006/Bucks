@@ -15,6 +15,7 @@ export default function Dashboard() {
   const [inputValue, setInputValue] = useState("");
   const [newGroupCode, setNewGroupCode] = useState("");
   const [error, setError] = useState("");
+  const [globalBalance, setGlobalBalance] = useState(null);
 
   useEffect(() => {
     fetchGroups();
@@ -25,6 +26,9 @@ export default function Dashboard() {
       setLoadingGroups(true);
       const response = await api.get("/api/groups");
       setGroups(response.data.groups);
+
+      const balanceRes = await api.get("/api/users/me/balances");
+      setGlobalBalance(balanceRes.data);
     } catch (err) {
       console.error("Failed to fetch groups");
     } finally {
@@ -81,6 +85,37 @@ export default function Dashboard() {
           <h1 className="font-dela text-5xl uppercase mb-2">
             Hi, {user?.name || "User"}!
           </h1>
+          {globalBalance && (
+            <div className="mt-6 flex flex-wrap gap-4">
+              <div className="bg-white border-2 border-ink p-4 rounded-xl shadow-brutal-sm">
+                <p className="font-space font-bold opacity-60 text-sm uppercase">
+                  Total You Paid
+                </p>
+                <p className="font-dela text-2xl">
+                  Rs.{Number(globalBalance.totalPaid).toFixed(2)}
+                </p>
+              </div>
+              <div className="bg-white border-2 border-ink p-4 rounded-xl shadow-brutal-sm">
+                <p className="font-space font-bold opacity-60 text-sm uppercase">
+                  Total You Owe
+                </p>
+                <p className="font-dela text-2xl">
+                  Rs.{Number(globalBalance.totalOwed).toFixed(2)}
+                </p>
+              </div>
+              <div
+                className={`border-2 border-ink p-4 rounded-xl shadow-brutal-sm ${globalBalance.netBalance >= 0 ? "bg-green-300" : "bg-red-300"}`}
+              >
+                <p className="font-space font-bold text-ink opacity-80 text-sm uppercase">
+                  Net Standing
+                </p>
+                <p className="font-dela text-2xl text-ink">
+                  {globalBalance.netBalance >= 0 ? "+" : "-"}Rs.
+                  {Math.abs(globalBalance.netBalance).toFixed(2)}
+                </p>
+              </div>
+            </div>
+          )}
           <p className="font-space text-xl font-bold">
             Manage your squads and track expenses.
           </p>
