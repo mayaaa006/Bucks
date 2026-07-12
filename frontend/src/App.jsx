@@ -10,6 +10,7 @@ import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import CustomCursor from "./components/CustomCursor";
+import Group from "./pages/Group";
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useContext(AuthContext);
@@ -48,6 +49,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          {/*Group Route */}
+          <Route
+            path="/groups/:id"
+            element={
+              <ProtectedRoute>
+                <Group />
               </ProtectedRoute>
             }
           />
