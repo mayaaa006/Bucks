@@ -2,6 +2,8 @@ import express from "express";
 import { prisma } from "../lib/prisma.js";
 import requireAuth from "../middleware/auth.js";
 import { getGroupMemberIds } from "../lib/groupHelpers.js";
+import { calculateNetBalances } from "../lib/calculateNetBalances.js";
+import { simplifyDebts } from "../lib/simplifyDebts.js";
 
 const router = express.Router();
 
@@ -129,6 +131,30 @@ router.get("/users/me/balances", requireAuth, async (req, res) => {
     totalPaid: totalPaid,
     totalOwed: totalOwed,
     netBalance: totalPaid - totalOwed,
+  });
+});
+
+router.get("/groups/:id/settle-up", requireAuth, async (req, res) => {
+  const userId = req.id;
+  const groupId = Number(req.params.id);
+
+  const groupMembers = await getGroupMemberIds(groupId);
+  if (!groupMembers.includes(userId)) {
+    return res.status(403).json({
+      message: "forbidden",
+    });
+  }
+
+  const expenses = await prisma.expense.findMany({
+    where: { groupId: groupId },
+    include: { splits: true },
+  });
+
+  const netBalances = calculateNetBalances(expenses);
+  const transactions = simplifyDebts(netBalances);
+
+  res.status(200).json({
+    transactions: transactions,
   });
 });
 
