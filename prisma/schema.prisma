@@ -21,6 +21,8 @@ model User {
   password String
   memberships GroupMember[]
   createdGroups Group[]
+  paidExpenses Expense[] @relation("PaidExpenses")
+  owedSplits ExpenseSplit[] @relation("OwedSplits")
 }
 
 model Group {
@@ -32,7 +34,8 @@ model Group {
   createdBy  Int
   creator    User     @relation(fields: [createdBy], references: [id])
 
-  posts GroupMember[]
+  groupMembers GroupMember[]
+  expenses Expense[]
 }
 
 model GroupMember {
@@ -42,4 +45,25 @@ model GroupMember {
   groupName Group @relation(fields: [groupId], references:[id])
   groupId Int
   @@unique([memberId, groupId])
+}
+
+model ExpenseSplit {
+  id         Int      @id @default(autoincrement())
+  expenseId  Int
+  expense    Expense  @relation(fields: [expenseId], references: [id])
+  userId     Int
+  owner      User     @relation("OwedSplits", fields: [userId], references: [id])
+  amountOwed Decimal  @db.Decimal(10, 2)
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  groupId     Int
+  groupName   Group    @relation(fields: [groupId], references: [id])
+  description String
+  amount      Decimal  @db.Decimal(10, 2)
+  paidBy      Int
+  payee       User     @relation("PaidExpenses", fields: [paidBy], references: [id])
+  createdAt   DateTime @default(now())
+  splits      ExpenseSplit[]
 }

@@ -1,6 +1,7 @@
 import express from "express";
 import { prisma } from "../lib/prisma.js";
 import requireAuth from "../middleware/auth.js";
+import { getGroupMemberIds } from "../lib/groupHelpers.js";
 import { nanoid } from "nanoid";
 
 const router = express.Router();
@@ -80,9 +81,9 @@ router.get("/", requireAuth, async (req, res) => {
 router.get("/:id", requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   const group = await prisma.group.findUnique({
-    where: { id: Number(req.params.id) },
+    where: { id: id },
     include: {
-      posts: {
+      groupMembers: {
         include: {
           memberName: {
             select: { id: true, name: true, email: true },
@@ -94,7 +95,15 @@ router.get("/:id", requireAuth, async (req, res) => {
   if (!group) {
     return res.status(404).json({ success: false, message: "Group not found" });
   }
-  const members = group.posts.map((member) => {
+
+  const memberIds = await getGroupMemberIds(id);
+  if (!memberIds.includes(req.id)) {
+    return res
+      .status(403)
+      .json({ success: false, message: "You are not a member of this group" });
+  }
+
+  const members = group.groupMembers.map((member) => {
     return member.memberName;
   });
   res.status(200).json({
