@@ -2,6 +2,7 @@ import express from "express";
 import { prisma } from "../lib/prisma.js";
 import requireAuth from "../middleware/auth.js";
 import { getGroupMemberIds } from "../lib/groupHelpers.js";
+import { calculateNetBalances } from "../lib/calculateNetBalances.js";
 import { nanoid } from "nanoid";
 
 const router = express.Router();
@@ -155,6 +156,136 @@ router.delete("/:id", requireAuth, async (req, res) => {
     res.status(200).json({ success: true, message: "Group Deleted" });
   } else {
     return res.status(403).json({ success: false, message: "Forbidden" });
+  }
+});
+
+router.delete("/:id/leave", requireAuth, async (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const userId = Number(req.id);
+
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+    });
+
+    if (!group) return res.status(404).json({ message: "Group doesn't exist" });
+
+    const memberIds = await getGroupMemberIds(groupId);
+    if (!memberIds.includes(userId)) {
+      return res.status(403).json({ message: "Forbidden: Not a member" });
+    }
+
+    const expenses = await prisma.expense.findMany({
+      where: { groupId: groupId },
+      include: { splits: true },
+    });
+
+    const settlements = await prisma.settlement.findMany({
+      where: { groupId: groupId },
+    });
+
+    // --- NEW STRICT PAIRWISE CHECK ---
+    const rawDebts = {};
+    for (const expense of expenses) {
+      for (const split of expense.splits) {
+        if (split.userId !== expense.paidBy) {
+          if (!rawDebts[split.userId]) rawDebts[split.userId] = {};
+          if (!rawDebts[split.userId][expense.paidBy])
+            rawDebts[split.userId][expense.paidBy] = 0;
+          rawDebts[split.userId][expense.paidBy] += Number(split.amountOwed);
+        }
+      }
+    }
+
+    const settlementAmounts = {};
+    for (const settlement of settlements) {
+      if (!settlementAmounts[settlement.paidBy])
+        settlementAmounts[settlement.paidBy] = {};
+      if (!settlementAmounts[settlement.paidBy][settlement.paidTo])
+        settlementAmounts[settlement.paidBy][settlement.paidTo] = 0;
+      settlementAmounts[settlement.paidBy][settlement.paidTo] += Number(
+        settlement.amount,
+      );
+    }
+
+    let hasUnsettledDebts = false;
+    let totalUnresolved = 0;
+    const processedPairs = new Set();
+    function pairKey(a, b) {
+      return [a, b].sort((x, y) => x - y).join("-");
+    }
+
+    for (const debtorId in rawDebts) {
+      for (const creditorId in rawDebts[debtorId]) {
+        const key = pairKey(debtorId, creditorId);
+        if (processedPairs.has(key)) continue;
+        processedPairs.add(key);
+
+        const rawForward = rawDebts[debtorId]?.[creditorId] || 0;
+        const rawBackward = rawDebts[creditorId]?.[debtorId] || 0;
+        const settledForward = settlementAmounts[debtorId]?.[creditorId] || 0;
+        const settledBackward = settlementAmounts[creditorId]?.[debtorId] || 0;
+
+        const forward = rawForward - settledForward;
+        const backward = rawBackward - settledBackward;
+        const net = forward - backward;
+
+        // If there is ANY unsettled debt between this pair
+        if (Math.abs(net) > 0.01) {
+          const actualDebtor = net > 0 ? Number(debtorId) : Number(creditorId);
+          const actualCreditor =
+            net > 0 ? Number(creditorId) : Number(debtorId);
+
+          // If the leaving user is involved on EITHER side of this debt
+          if (actualDebtor === userId || actualCreditor === userId) {
+            hasUnsettledDebts = true;
+            totalUnresolved += Math.abs(net);
+          }
+        }
+      }
+    }
+
+    // BLOCK LEAVING IF INVOLVED IN ANY DEBTS
+    if (hasUnsettledDebts) {
+      return res.status(400).json({
+        message: `You have Rs. ${totalUnresolved.toFixed(2)} in unresolved debts. Please settle all balances before leaving.`,
+      });
+    }
+    // --- END STRICT CHECK ---
+
+    if (group.createdBy === userId) {
+      const otherMembers = await prisma.groupMember.findMany({
+        where: {
+          groupId: groupId,
+          memberId: { not: userId },
+        },
+        orderBy: { id: "asc" },
+      });
+
+      if (otherMembers.length === 0) {
+        return res.status(400).json({
+          message: "You are the only member left. Delete the group instead.",
+        });
+      }
+
+      const nextCreatorId = otherMembers[0].memberId;
+      await prisma.group.update({
+        where: { id: groupId },
+        data: { createdBy: nextCreatorId },
+      });
+    }
+
+    await prisma.groupMember.deleteMany({
+      where: {
+        groupId: groupId,
+        memberId: userId,
+      },
+    });
+
+    return res.status(200).json({ message: "Successfully left the squad" });
+  } catch (error) {
+    console.error("Error leaving group:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 });
 

@@ -48,6 +48,7 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
         splitBetween: [],
       });
       fetchExpenses();
+
       if (onAddExpense) onAddExpense(); // Trigger global refresh!
     } catch (err) {
       setActionError(err.response?.data?.message || "Failed to add expense.");
@@ -55,6 +56,12 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
   };
 
   const handleDeleteExpense = async (expenseId) => {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this expense? This will remove all related debts.",
+      )
+    )
+      return;
     setActionError("");
     try {
       await api.delete(`/api/expenses/${expenseId}`);

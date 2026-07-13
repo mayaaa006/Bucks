@@ -14,12 +14,28 @@ export default function Group() {
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
+  const [leaveError, setLeaveError] = useState("");
   // Modals & Refresh Engine
   const [expensesModal, setExpensesModal] = useState(false);
   const [historyModal, setHistoryModal] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const triggerRefresh = () => setRefreshKey((prev) => prev + 1);
+
+  const handleLeaveGroup = async () => {
+    if (!window.confirm("Are you sure you want to leave this squad?")) return;
+
+    setLeaveError("");
+    try {
+      await api.delete(`/api/groups/${group.id}/leave`);
+      // If successful, boot them back to the main dashboard
+      navigate("/dashboard");
+    } catch (err) {
+      // Display the specific error message from your backend
+      setLeaveError(
+        err.response?.data?.message || "Failed to leave the group.",
+      );
+    }
+  };
 
   useEffect(() => {
     const loadData = async () => {
@@ -82,12 +98,11 @@ export default function Group() {
               </span>
             </div>
 
-            <div className="bg-white border-2 border-ink rounded-xl p-4 shadow-brutal-sm">
+            <div className="bg-white border-2 border-ink rounded-xl p-4 shadow-brutal-sm mb-4">
               <p className="font-dela text-sm opacity-60 uppercase mb-3">
                 Members ({group.members.length})
               </p>
 
-              {/* FIX: Restricted height and added overflow scroll so large amounts of members won't stretch the card */}
               <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto pr-2">
                 {group.members.map((m) => (
                   <span
@@ -100,6 +115,21 @@ export default function Group() {
                 ))}
               </div>
             </div>
+
+            {/* NEW: Leave Error Message */}
+            {leaveError && (
+              <div className="bg-acid text-ink border-2 border-ink p-3 rounded-lg font-space font-bold text-sm mb-4">
+                {leaveError}
+              </div>
+            )}
+
+            {/* NEW: Leave Group Button */}
+            <button
+              onClick={handleLeaveGroup}
+              className="mt-auto font-space font-bold uppercase text-xs border-2 border-ink bg-white py-3 rounded-xl hover:bg-red-500 hover:text-white transition-colors shadow-brutal-sm"
+            >
+              Leave Squad
+            </button>
           </div>
 
           {/* SETTLEMENTS SUMMARY (No Wrapper!) */}
