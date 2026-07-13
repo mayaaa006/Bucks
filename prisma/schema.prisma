@@ -23,6 +23,8 @@ model User {
   createdGroups Group[]
   paidExpenses Expense[] @relation("PaidExpenses")
   owedSplits ExpenseSplit[] @relation("OwedSplits")
+  settlementsPaid     Settlement[] @relation("SettlementsPaid")
+  settlementsReceived Settlement[] @relation("SettlementsReceived")
 }
 
 model Group {
@@ -36,6 +38,7 @@ model Group {
 
   groupMembers GroupMember[]
   expenses Expense[]
+  settlements Settlement[]
 }
 
 model GroupMember {
@@ -66,4 +69,16 @@ model Expense {
   payee       User     @relation("PaidExpenses", fields: [paidBy], references: [id])
   createdAt   DateTime @default(now())
   splits      ExpenseSplit[]
+}
+
+model Settlement {
+  id        Int      @id @default(autoincrement())
+  groupId   Int
+  groupName Group    @relation(fields: [groupId], references: [id])
+  paidBy    Int
+  payer     User     @relation("SettlementsPaid", fields: [paidBy], references: [id])
+  paidTo    Int
+  payee     User     @relation("SettlementsReceived", fields: [paidTo], references: [id])
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
 }

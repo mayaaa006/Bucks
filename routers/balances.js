@@ -20,13 +20,9 @@ router.get("/groups/:id/balances", requireAuth, async (req, res) => {
     include: { splits: true },
   });
 
-  const balances = {};
-
-  function ensureUser(id) {
-    if (!balances[id]) {
-      balances[id] = { totalPaid: 0, totalOwed: 0 };
-    }
-  }
+  const settlements = await prisma.settlement.findMany({
+    where: { groupId: groupId },
+  });
 
   const rawDebts = {};
 
@@ -40,12 +36,7 @@ router.get("/groups/:id/balances", requireAuth, async (req, res) => {
   }
 
   for (const expense of expenses) {
-    ensureUser(expense.paidBy);
-    balances[expense.paidBy].totalPaid += Number(expense.amount);
-
     for (const split of expense.splits) {
-      ensureUser(split.userId);
-      balances[split.userId].totalOwed += Number(split.amountOwed);
       if (split.userId !== expense.paidBy) {
         ensureDebtEntry(split.userId, expense.paidBy);
         rawDebts[split.userId][expense.paidBy] += Number(split.amountOwed);
@@ -53,7 +44,25 @@ router.get("/groups/:id/balances", requireAuth, async (req, res) => {
     }
   }
 
-  //console.log(JSON.stringify(rawDebts, null, 2));
+  // NEW: tally settlements the same way, per pair
+  const settlementAmounts = {};
+
+  function ensureSettlementEntry(paidBy, paidTo) {
+    if (!settlementAmounts[paidBy]) {
+      settlementAmounts[paidBy] = {};
+    }
+    if (!settlementAmounts[paidBy][paidTo]) {
+      settlementAmounts[paidBy][paidTo] = 0;
+    }
+  }
+
+  for (const settlement of settlements) {
+    ensureSettlementEntry(settlement.paidBy, settlement.paidTo);
+    settlementAmounts[settlement.paidBy][settlement.paidTo] += Number(
+      settlement.amount,
+    );
+  }
+
   const processedPairs = new Set();
   const pairwiseDebts = [];
 
@@ -67,8 +76,14 @@ router.get("/groups/:id/balances", requireAuth, async (req, res) => {
       if (processedPairs.has(key)) continue;
       processedPairs.add(key);
 
-      const forward = rawDebts[debtorId]?.[creditorId] || 0;
-      const backward = rawDebts[creditorId]?.[debtorId] || 0;
+      const rawForward = rawDebts[debtorId]?.[creditorId] || 0;
+      const rawBackward = rawDebts[creditorId]?.[debtorId] || 0;
+
+      const settledForward = settlementAmounts[debtorId]?.[creditorId] || 0;
+      const settledBackward = settlementAmounts[creditorId]?.[debtorId] || 0;
+
+      const forward = rawForward - settledForward;
+      const backward = rawBackward - settledBackward;
 
       const net = forward - backward;
 
@@ -85,13 +100,10 @@ router.get("/groups/:id/balances", requireAuth, async (req, res) => {
           amount: Number((-net).toFixed(2)),
         });
       }
-      // if net === 0, they're settled with each other, no entry needed
     }
   }
-  const netBalances = Object.entries(balances).map(([userId, b]) => ({
-    userId: Number(userId),
-    balance: b.totalPaid - b.totalOwed,
-  }));
+
+  const netBalances = calculateNetBalances(expenses, settlements);
   res
     .status(200)
     .json({ netBalances: netBalances, pairwiseDebts: pairwiseDebts });
@@ -103,8 +115,7 @@ router.get("/users/me/balances", requireAuth, async (req, res) => {
     where: { memberId: userId },
   });
 
-  let totalPaid = 0;
-  let totalOwed = 0;
+  let netBalance = 0;
 
   for (const membership of memberships) {
     const expenses = await prisma.expense.findMany({
@@ -112,25 +123,20 @@ router.get("/users/me/balances", requireAuth, async (req, res) => {
       include: { splits: true },
     });
 
-    for (const expense of expenses) {
-      // fill this in
-      if (expense.paidBy === userId) {
-        totalPaid += Number(expense.amount);
-      }
-      const splits = expense.splits;
-      splits.forEach((split) => {
-        if (split.userId === userId) {
-          totalOwed += Number(split.amountOwed);
-        }
-      });
+    const settlements = await prisma.settlement.findMany({
+      where: { groupId: membership.groupId },
+    });
+
+    const netBalances = calculateNetBalances(expenses, settlements);
+    const userEntry = netBalances.find((b) => b.userId === userId);
+
+    if (userEntry) {
+      netBalance += userEntry.balance;
     }
   }
 
-  // compute netBalance and send response
   res.status(200).json({
-    totalPaid: totalPaid,
-    totalOwed: totalOwed,
-    netBalance: totalPaid - totalOwed,
+    netBalance: Number(netBalance.toFixed(2)),
   });
 });
 
@@ -150,7 +156,11 @@ router.get("/groups/:id/settle-up", requireAuth, async (req, res) => {
     include: { splits: true },
   });
 
-  const netBalances = calculateNetBalances(expenses);
+  const settlements = await prisma.settlement.findMany({
+    where: { groupId: groupId },
+  });
+
+  const netBalances = calculateNetBalances(expenses, settlements);
   const transactions = simplifyDebts(netBalances);
 
   res.status(200).json({

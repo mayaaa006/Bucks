@@ -3,6 +3,7 @@ import router from "./routers/auth.js";
 import groupsRouter from "./routers/groups.js";
 import expensesRouter from "./routers/expenses.js";
 import balancesRouter from "./routers/balances.js";
+import settlementRouter from "./routers/settlements.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 //app
@@ -24,6 +25,7 @@ app.use("/api/auth", router);
 app.use("/api/groups", groupsRouter);
 app.use("/api", expensesRouter);
 app.use("/api", balancesRouter);
+app.use("/api", settlementRouter);
 
 app.listen(PORT, () => {
   console.log("port running on 5000");
