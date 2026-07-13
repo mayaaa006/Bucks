@@ -13,9 +13,6 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
     splitBetween: [],
   });
 
-  // State for tracking which expense is being deleted
-  const [expenseToDelete, setExpenseToDelete] = useState(null);
-
   useEffect(() => {
     if (group?.id) fetchExpenses();
   }, [group?.id, refreshKey]);
@@ -23,7 +20,11 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
   const fetchExpenses = async () => {
     try {
       const response = await api.get(`/api/groups/${group.id}/expenses`);
-      setExpenses(response.data.expenses);
+      // Optional safety filter: Make absolutely sure no old "Settled Up" hack expenses show up here
+      const purelyExpenses = response.data.expenses.filter(
+        (e) => e.description !== "Payment (Settled Up)",
+      );
+      setExpenses(purelyExpenses);
     } catch (err) {
       console.error("Failed to fetch expenses");
     }
@@ -47,33 +48,20 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
         splitBetween: [],
       });
       fetchExpenses();
+      if (onAddExpense) onAddExpense(); // Trigger global refresh!
     } catch (err) {
       setActionError(err.response?.data?.message || "Failed to add expense.");
     }
   };
 
-  // --- DELETE LOGIC ---
-  const confirmDeleteExpense = (expenseId) => {
-    setExpenseToDelete(expenseId);
-  };
-
-  const executeDeleteExpense = async () => {
-    if (!expenseToDelete) return;
+  const handleDeleteExpense = async (expenseId) => {
     setActionError("");
-
     try {
-      await api.delete(`/api/expenses/${expenseToDelete}`);
-      setExpenseToDelete(null); // Close modal
-      fetchExpenses(); // Refresh list
+      await api.delete(`/api/expenses/${expenseId}`);
+      fetchExpenses();
+      if (onAddExpense) onAddExpense();
     } catch (err) {
-      if (err.response?.status === 403) {
-        setActionError(
-          "Only the person who paid or the squad creator can delete this.",
-        );
-      } else {
-        setActionError("Failed to delete expense.");
-      }
-      setExpenseToDelete(null); // Close modal on error too
+      setActionError("Failed to delete expense.");
     }
   };
 
@@ -94,16 +82,16 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
   };
 
   return (
-    <div className="bg-white border-2 border-ink rounded-[32px] p-8 shadow-brutal mt-8 relative">
-      <div className="flex flex-col md:flex-row justify-between md:items-center mb-8 gap-4">
-        <h2 className="font-dela text-4xl uppercase">Expenses</h2>
+    <div className="mt-4">
+      <div className="flex flex-col md:flex-row justify-between md:items-center mb-6 gap-4">
+        <h2 className="font-dela text-3xl uppercase">Expenses</h2>
         <Button variant="primary" onClick={toggleExpenseForm}>
           {showExpenseForm ? "Cancel" : "+ Add Expense"}
         </Button>
       </div>
 
       {actionError && (
-        <div className="bg-acid text-ink border-2 border-ink p-4 rounded-xl font-space font-bold mb-8 shadow-brutal-sm">
+        <div className="bg-acid text-ink border-2 border-ink p-4 rounded-xl font-space font-bold mb-6 shadow-brutal-sm">
           {actionError}
         </div>
       )}
@@ -112,25 +100,24 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
       {showExpenseForm && (
         <form
           onSubmit={handleAddExpense}
-          className="bg-paper border-2 border-ink p-6 rounded-2xl shadow-brutal-sm mb-8 flex flex-col gap-5"
+          className="bg-acid border-2 border-ink p-6 rounded-2xl shadow-brutal-sm mb-8 flex flex-col gap-4"
         >
           <input
             type="text"
             placeholder="What was it for? (e.g. Dinner, Uber)"
             required
-            className="p-4 rounded-xl border-2 border-ink font-space font-bold focus:outline-none focus:shadow-brutal-sm"
+            className="p-3 rounded-xl border-2 border-ink font-space font-bold focus:outline-none"
             value={expenseForm.description}
             onChange={(e) =>
               setExpenseForm({ ...expenseForm, description: e.target.value })
             }
           />
-
           <input
             type="number"
             step="0.01"
             placeholder="Total Amount (Rs.)"
             required
-            className="p-4 rounded-xl border-2 border-ink font-space font-bold focus:outline-none focus:shadow-brutal-sm"
+            className="p-3 rounded-xl border-2 border-ink font-space font-bold focus:outline-none"
             value={expenseForm.amount}
             onChange={(e) =>
               setExpenseForm({ ...expenseForm, amount: e.target.value })
@@ -142,7 +129,7 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
               Who Paid?
             </label>
             <select
-              className="w-full p-4 rounded-xl border-2 border-ink font-space font-bold bg-white focus:outline-none focus:shadow-brutal-sm"
+              className="w-full p-3 rounded-xl border-2 border-ink font-space font-bold bg-white focus:outline-none"
               value={expenseForm.paidBy}
               onChange={(e) =>
                 setExpenseForm({
@@ -167,7 +154,7 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
               {group.members.map((m) => (
                 <label
                   key={m.id}
-                  className="flex items-center gap-3 font-space font-bold bg-white p-3 rounded-xl border-2 border-ink cursor-pointer hover:bg-acid transition-colors"
+                  className="flex items-center gap-3 font-space font-bold bg-white p-3 rounded-xl border-2 border-ink cursor-pointer hover:bg-paper"
                 >
                   <input
                     type="checkbox"
@@ -188,7 +175,6 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
               ))}
             </div>
           </div>
-
           <Button
             variant="primary"
             type="submit"
@@ -200,92 +186,57 @@ export default function Expenses({ group, refreshKey, onAddExpense }) {
       )}
 
       {/* Expenses List */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto pr-2 pb-4">
         {expenses.length === 0 ? (
           <div className="border-2 border-ink border-dashed rounded-2xl p-8 text-center opacity-60 font-space font-bold text-lg">
-            No expenses logged yet. Time to spend some money.
+            No expenses logged yet.
           </div>
         ) : (
           expenses.map((exp) => (
             <div
               key={exp.id}
-              className="bg-acid border-2 border-ink p-5 rounded-2xl shadow-brutal flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:-translate-y-1 transition-transform"
+              className="bg-white border-2 border-ink p-5 rounded-2xl shadow-brutal-sm flex flex-col justify-between gap-4"
             >
-              <div className="w-full">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="font-dela text-2xl uppercase">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="font-dela text-xl uppercase mb-1">
                     {exp.description}
                   </h3>
-                  {/* Safely mapped to Number() */}
-                  <p className="font-space font-bold text-2xl">
-                    Rs. {Number(exp.amount).toFixed(2)}
+                  <p className="font-space font-bold opacity-80 text-sm">
+                    Paid by{" "}
+                    <span className="underline decoration-2">
+                      {getMemberName(exp.paidBy)}
+                    </span>
                   </p>
                 </div>
-                <p className="font-space font-bold opacity-80 mb-3">
-                  Paid by{" "}
-                  <span className="underline decoration-2">
-                    {getMemberName(exp.paidBy)}
-                  </span>
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  {exp.splits.map((split) => (
-                    <span
-                      key={split.id}
-                      className="bg-white border-2 border-ink px-3 py-1 rounded-lg font-space font-bold text-sm shadow-brutal-sm"
-                    >
-                      {/* Safely mapped to Number() */}
-                      {getMemberName(split.userId)}: Rs.
-                      {Number(split.amountOwed).toFixed(2)}
-                    </span>
-                  ))}
+                <div className="text-right">
+                  <p className="font-space font-bold text-xl">
+                    Rs. {Number(exp.amount).toFixed(2)}
+                  </p>
+                  <button
+                    onClick={() => handleDeleteExpense(exp.id)}
+                    className="font-space font-bold text-xs uppercase text-red-500 hover:underline mt-1"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
 
-              <button
-                onClick={() => confirmDeleteExpense(exp.id)}
-                className="font-dela uppercase text-sm border-2 border-ink bg-white px-4 py-2 rounded-xl hover:bg-ink hover:text-paper transition-colors shrink-0"
-              >
-                Delete
-              </button>
+              <div className="flex flex-wrap gap-2 pt-2 border-t-2 border-ink border-dashed">
+                {exp.splits.map((split) => (
+                  <span
+                    key={split.id}
+                    className="bg-paper border border-ink px-2 py-1 rounded text-xs font-space font-bold"
+                  >
+                    {getMemberName(split.userId)}: Rs.{" "}
+                    {Number(split.amountOwed).toFixed(2)}
+                  </span>
+                ))}
+              </div>
             </div>
           ))
         )}
       </div>
-
-      {/* CONFIRMATION MODAL */}
-      {expenseToDelete && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="bg-acid border-2 border-ink rounded-[32px] p-8 max-w-sm w-full shadow-brutal-lg relative text-center">
-            <div className="w-16 h-16 bg-ink text-paper border-2 border-ink rounded-full flex items-center justify-center mx-auto mb-6 shadow-brutal rotate-[-12deg]">
-              <span className="font-dela text-3xl">?</span>
-            </div>
-
-            <h2 className="font-dela text-3xl uppercase mb-4">Are you sure?</h2>
-
-            <p className="font-space font-bold mb-8">
-              This will permanently delete this expense and remove it from
-              everyone's balances.
-            </p>
-
-            <div className="flex gap-4">
-              <Button
-                variant="secondary"
-                onClick={() => setExpenseToDelete(null)}
-                className="w-full"
-              >
-                Cancel
-              </Button>
-              <button
-                onClick={executeDeleteExpense}
-                className="w-full bg-ink text-paper font-dela uppercase border-2 border-ink rounded-xl hover:text-red-400 transition-colors"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -65,17 +65,19 @@ export default function Dashboard() {
     }
   };
 
+  // ADDED: The async handleLogout function
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
+
   return (
     <div className="min-h-screen p-4">
       <nav className="flex justify-between items-center mb-8 border-2 border-ink bg-paper p-4 rounded-xl shadow-brutal-sm">
         <div className="font-dela text-2xl uppercase">Bucks</div>
-        <Button
-          variant="nav"
-          onClick={() => {
-            logout();
-            navigate("/");
-          }}
-        >
+
+        {/* UPDATED: Using the async handleLogout function */}
+        <Button variant="nav" onClick={handleLogout}>
           Logout
         </Button>
       </nav>
@@ -89,34 +91,23 @@ export default function Dashboard() {
             <div className="mt-6 flex flex-wrap gap-4">
               <div className="bg-white border-2 border-ink p-4 rounded-xl shadow-brutal-sm">
                 <p className="font-space font-bold opacity-60 text-sm uppercase">
-                  Total You Paid
+                  You Owe
                 </p>
-                <p className="font-dela text-2xl">
-                  Rs.{Number(globalBalance.totalPaid).toFixed(2)}
+                <p className="font-dela text-2xl text-red-600">
+                  Rs. {Number(globalBalance.iOwe).toFixed(2)}
                 </p>
               </div>
               <div className="bg-white border-2 border-ink p-4 rounded-xl shadow-brutal-sm">
                 <p className="font-space font-bold opacity-60 text-sm uppercase">
-                  Total You Owe
+                  You Are Owed
                 </p>
-                <p className="font-dela text-2xl">
-                  Rs.{Number(globalBalance.totalOwed).toFixed(2)}
-                </p>
-              </div>
-              <div
-                className={`border-2 border-ink p-4 rounded-xl shadow-brutal-sm ${globalBalance.netBalance >= 0 ? "bg-green-300" : "bg-red-300"}`}
-              >
-                <p className="font-space font-bold text-ink opacity-80 text-sm uppercase">
-                  Net Standing
-                </p>
-                <p className="font-dela text-2xl text-ink">
-                  {globalBalance.netBalance >= 0 ? "+" : "-"}Rs.
-                  {Math.abs(globalBalance.netBalance).toFixed(2)}
+                <p className="font-dela text-2xl text-green-600">
+                  Rs. {Number(globalBalance.iAmOwed).toFixed(2)}
                 </p>
               </div>
             </div>
           )}
-          <p className="font-space text-xl font-bold">
+          <p className="font-space text-xl font-bold mt-4">
             Manage your squads and track expenses.
           </p>
         </div>

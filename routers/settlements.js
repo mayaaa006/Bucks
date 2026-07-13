@@ -64,8 +64,12 @@ router.get("/groups/:id/settlements", requireAuth, async (req, res) => {
     },
   });
 
+  const mySettlement = settlement.filter((s) => {
+    return s.paidBy === req.id || s.paidTo === req.id;
+  });
+
   return res.status(200).json({
-    settlement: settlement,
+    settlement: mySettlement,
   });
 });
 

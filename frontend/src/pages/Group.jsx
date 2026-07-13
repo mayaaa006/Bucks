@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/axios";
 import Button from "../components/Button";
-import Expenses from "../components/Expenses";
 import Balances from "../components/Balances";
 import SettleUp from "../components/SettleUp";
+import Expenses from "../components/Expenses";
+import SettlementHistory from "../components/SettlementHistory";
 
 export default function Group() {
   const { id } = useParams();
@@ -14,7 +15,9 @@ export default function Group() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // NEW: The Sync Engine. When this changes, all components refresh!
+  // Modals & Refresh Engine
+  const [expensesModal, setExpensesModal] = useState(false);
+  const [historyModal, setHistoryModal] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const triggerRefresh = () => setRefreshKey((prev) => prev + 1);
 
@@ -52,7 +55,7 @@ export default function Group() {
     );
 
   return (
-    <div className="min-h-screen p-4 max-w-5xl mx-auto">
+    <div className="min-h-screen p-4 max-w-7xl mx-auto">
       <button
         onClick={() => navigate("/dashboard")}
         className="mb-6 font-space font-bold uppercase hover:text-acid transition-colors"
@@ -60,41 +63,127 @@ export default function Group() {
         ← Back to Squads
       </button>
 
-      {/* GROUP HEADER */}
-      <div className="bg-paper border-2 border-ink rounded-[32px] p-8 shadow-brutal">
-        <h1 className="font-dela text-5xl uppercase mb-2">{group.name}</h1>
-        <p className="font-space font-bold text-lg opacity-60">
-          Invite Code:{" "}
-          <span className="text-ink bg-acid px-3 py-1 rounded ml-2 border-2 border-ink shadow-brutal-sm">
-            {group.inviteCode}
-          </span>
-        </p>
-
-        <h2 className="font-dela text-2xl uppercase mt-8 mb-4">Members</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {group.members.map((member) => (
-            <div
-              key={member.id}
-              className="border-2 border-ink p-3 rounded-lg bg-white shadow-brutal-sm font-space font-bold truncate"
+      {/* MASTER DASHBOARD GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        {/* LEFT COLUMN: Info & Settle Up */}
+        <div className="lg:col-span-1 flex flex-col gap-8">
+          {/* GROUP INFO CARD */}
+          <div className="bg-paper border-2 border-ink rounded-[24px] p-6 shadow-brutal flex flex-col">
+            <h1
+              className="font-dela text-3xl uppercase mb-3 truncate"
+              title={group.name}
             >
-              {member.name}
+              {group.name}
+            </h1>
+            <div className="font-space font-bold text-sm opacity-80 mb-6 flex items-center justify-between gap-4">
+              <span className="truncate">Invite Code:</span>
+              <span className="text-ink bg-acid px-3 py-1 rounded border-2 border-ink shrink-0">
+                {group.inviteCode}
+              </span>
             </div>
-          ))}
+
+            <div className="bg-white border-2 border-ink rounded-xl p-4 shadow-brutal-sm">
+              <p className="font-dela text-sm opacity-60 uppercase mb-3">
+                Members ({group.members.length})
+              </p>
+
+              {/* FIX: Restricted height and added overflow scroll so large amounts of members won't stretch the card */}
+              <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto pr-2">
+                {group.members.map((m) => (
+                  <span
+                    key={m.id}
+                    title={m.name}
+                    className="text-sm font-space font-bold bg-paper border border-ink px-2 py-1 rounded truncate max-w-[120px]"
+                  >
+                    {m.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* SETTLEMENTS SUMMARY (No Wrapper!) */}
+          <SettleUp
+            group={group}
+            refreshKey={refreshKey}
+            onSettle={triggerRefresh}
+          />
+        </div>
+
+        {/* RIGHT COLUMN: Balances & Actions */}
+        <div className="lg:col-span-2 flex flex-col gap-8">
+          {/* BALANCES CARD (No Wrapper!) */}
+          <Balances group={group} refreshKey={refreshKey} />
+
+          {/* ACTION BUTTONS GRID */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <button
+              onClick={() => setExpensesModal(true)}
+              className="bg-acid border-2 border-ink rounded-[24px] p-8 shadow-brutal hover:-translate-y-1 transition-transform flex flex-col items-center justify-center text-center group"
+            >
+              <span className="font-dela text-3xl uppercase mb-2 group-hover:text-ink">
+                Expenses
+              </span>
+              <span className="font-space font-bold opacity-70">
+                Add or view all expenses
+              </span>
+            </button>
+
+            <button
+              onClick={() => setHistoryModal(true)}
+              className="bg-[#b4d4ff] border-2 border-ink rounded-[24px] p-8 shadow-brutal hover:-translate-y-1 transition-transform flex flex-col items-center justify-center text-center group"
+            >
+              <span className="font-dela text-3xl uppercase mb-2 group-hover:text-ink">
+                History
+              </span>
+              <span className="font-space font-bold opacity-70">
+                View past settlements
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Plug in the Modular Components with the Sync Engine */}
-      <Balances group={group} refreshKey={refreshKey} />
-      <SettleUp
-        group={group}
-        refreshKey={refreshKey}
-        onSettle={triggerRefresh}
-      />
-      <Expenses
-        group={group}
-        refreshKey={refreshKey}
-        onAddExpense={triggerRefresh}
-      />
+      {/* --- EXPENSES MODAL --- */}
+      {expensesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
+          {/* Added pt-16 here */}
+          <div className="bg-paper border-2 border-ink rounded-[32px] p-6 pt-16 max-w-2xl w-full shadow-brutal-lg relative max-h-[90vh] overflow-hidden flex flex-col">
+            {/* New Solid Close Button */}
+            <button
+              onClick={() => setExpensesModal(false)}
+              className="absolute top-4 right-4 bg-white border-2 border-ink rounded-full w-10 h-10 flex items-center justify-center font-dela text-xl hover:bg-red-400 hover:text-white transition-colors z-10"
+            >
+              X
+            </button>
+            <Expenses
+              group={group}
+              refreshKey={refreshKey}
+              onAddExpense={triggerRefresh}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* --- SETTLEMENT HISTORY MODAL --- */}
+      {historyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
+          {/* Added pt-16 here */}
+          <div className="bg-paper border-2 border-ink rounded-[32px] p-6 pt-16 max-w-xl w-full shadow-brutal-lg relative max-h-[90vh] overflow-hidden flex flex-col">
+            {/* New Solid Close Button */}
+            <button
+              onClick={() => setHistoryModal(false)}
+              className="absolute top-4 right-4 bg-white border-2 border-ink rounded-full w-10 h-10 flex items-center justify-center font-dela text-xl hover:bg-red-400 hover:text-white transition-colors z-10"
+            >
+              X
+            </button>
+            <h2 className="font-dela text-3xl uppercase mb-2">History</h2>
+            <div className="overflow-y-auto pr-2 pb-4">
+              <SettlementHistory group={group} refreshKey={refreshKey} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

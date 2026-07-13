@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     // backend /logout route that clears the cookie
-    // await api.post('/api/auth/logout');
+    await api.post("/api/auth/logout");
     setUser(null);
   };
 

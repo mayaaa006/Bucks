@@ -84,5 +84,10 @@ router.get("/me", requireAuth, async (req, res) => {
 
   res.send({ user: user.name, email: user.email });
 });
+router.post("/logout", (req, res) => {
+  res.clearCookie("token");
+
+  res.status(200).json({ message: "Logged out successfully" });
+});
 
 export default router;

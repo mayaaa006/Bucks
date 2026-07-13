@@ -67,12 +67,21 @@ router.get("/groups/:id/expenses", requireAuth, async (req, res) => {
     });
   }
   const expenses = await prisma.expense.findMany({
-    where: { groupId: groupId },
+    where: {
+      groupId: groupId,
+    },
     include: { splits: true },
     orderBy: { createdAt: "desc" },
   });
 
-  res.json({ expenses: expenses });
+  const myExpenses = expenses.filter((expense) => {
+    return (
+      expense.paidBy === req.id ||
+      expense.splits.some((split) => split.userId === req.id)
+    );
+  });
+
+  res.json({ expenses: myExpenses });
 });
 
 router.delete("/expenses/:id", requireAuth, async (req, res) => {
