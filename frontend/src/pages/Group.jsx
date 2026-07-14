@@ -5,7 +5,7 @@ import Button from "../components/Button";
 import Balances from "../components/Balances";
 import SettleUp from "../components/SettleUp";
 import Expenses from "../components/Expenses";
-import SettlementHistory from "../components/SettlementHistory";
+// Removed SettlementHistory since we are building the Unified Feed directly in here!
 
 export default function Group() {
   const { id } = useParams();
@@ -15,28 +15,17 @@ export default function Group() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [leaveError, setLeaveError] = useState("");
+
   // Modals & Refresh Engine
   const [expensesModal, setExpensesModal] = useState(false);
   const [historyModal, setHistoryModal] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const triggerRefresh = () => setRefreshKey((prev) => prev + 1);
 
-  const handleLeaveGroup = async () => {
-    if (!window.confirm("Are you sure you want to leave this squad?")) return;
+  // NEW: Unified Feed State
+  const [feed, setFeed] = useState([]);
 
-    setLeaveError("");
-    try {
-      await api.delete(`/api/groups/${group.id}/leave`);
-      // If successful, boot them back to the main dashboard
-      navigate("/dashboard");
-    } catch (err) {
-      // Display the specific error message from your backend
-      setLeaveError(
-        err.response?.data?.message || "Failed to leave the group.",
-      );
-    }
-  };
-
+  // Fetch Group Data
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -52,12 +41,78 @@ export default function Group() {
     loadData();
   }, [id]);
 
+  // NEW: Fetch Activity Feed Data (Triggered when modal opens or refresh happens)
+  useEffect(() => {
+    if (historyModal && group?.id) {
+      fetchActivityFeed();
+    }
+  }, [historyModal, refreshKey, group?.id]);
+
+  const fetchActivityFeed = async () => {
+    try {
+      const res = await api.get(`/api/groups/${group.id}/activity`);
+      setFeed(res.data.feed);
+    } catch (err) {
+      console.error(err);
+      alert("API Error: Check your console or network tab!"); // Add this alert!
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!window.confirm("Are you sure you want to leave this squad?")) return;
+
+    setLeaveError("");
+    try {
+      await api.delete(`/api/groups/${group.id}/leave`);
+      navigate("/dashboard");
+    } catch (err) {
+      setLeaveError(
+        err.response?.data?.message || "Failed to leave the group.",
+      );
+    }
+  };
+
+  // NEW: Delete Handlers for the Feed
+  const handleDeleteSettlement = async (settlementId) => {
+    if (!window.confirm("Delete this payment record?")) return;
+    try {
+      await api.delete(`/api/settlements/${settlementId}`);
+      fetchActivityFeed();
+      triggerRefresh();
+    } catch (err) {
+      alert("Failed to delete settlement.");
+    }
+  };
+
+  const handleDeleteExpenseFeed = async (expenseId) => {
+    if (
+      !window.confirm(
+        "Delete this expense? This will remove all related debts.",
+      )
+    )
+      return;
+    try {
+      await api.delete(`/api/expenses/${expenseId}`);
+      fetchActivityFeed();
+      triggerRefresh();
+    } catch (err) {
+      alert("Failed to delete expense.");
+    }
+  };
+
+  // Helper to resolve names for the feed
+  const getMemberName = (userId) => {
+    const member = group?.members.find((m) => m.id === userId);
+    return member ? member.name : "Unknown";
+  };
+
   if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center font-dela text-3xl uppercase">
         Loading Squad...
       </div>
     );
+
   if (error || !group)
     return (
       <div className="min-h-screen p-8 text-center">
@@ -116,14 +171,12 @@ export default function Group() {
               </div>
             </div>
 
-            {/* NEW: Leave Error Message */}
             {leaveError && (
               <div className="bg-acid text-ink border-2 border-ink p-3 rounded-lg font-space font-bold text-sm mb-4">
                 {leaveError}
               </div>
             )}
 
-            {/* NEW: Leave Group Button */}
             <button
               onClick={handleLeaveGroup}
               className="mt-auto font-space font-bold uppercase text-xs border-2 border-ink bg-white py-3 rounded-xl hover:bg-red-500 hover:text-white transition-colors shadow-brutal-sm"
@@ -132,7 +185,6 @@ export default function Group() {
             </button>
           </div>
 
-          {/* SETTLEMENTS SUMMARY (No Wrapper!) */}
           <SettleUp
             group={group}
             refreshKey={refreshKey}
@@ -142,7 +194,6 @@ export default function Group() {
 
         {/* RIGHT COLUMN: Balances & Actions */}
         <div className="lg:col-span-2 flex flex-col gap-8">
-          {/* BALANCES CARD (No Wrapper!) */}
           <Balances group={group} refreshKey={refreshKey} />
 
           {/* ACTION BUTTONS GRID */}
@@ -164,10 +215,10 @@ export default function Group() {
               className="bg-[#b4d4ff] border-2 border-ink rounded-[24px] p-8 shadow-brutal hover:-translate-y-1 transition-transform flex flex-col items-center justify-center text-center group"
             >
               <span className="font-dela text-3xl uppercase mb-2 group-hover:text-ink">
-                History
+                Activity
               </span>
               <span className="font-space font-bold opacity-70">
-                View past settlements
+                View all expenses & payments
               </span>
             </button>
           </div>
@@ -177,9 +228,7 @@ export default function Group() {
       {/* --- EXPENSES MODAL --- */}
       {expensesModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          {/* Added pt-16 here */}
           <div className="bg-paper border-2 border-ink rounded-[32px] p-6 pt-16 max-w-2xl w-full shadow-brutal-lg relative max-h-[90vh] overflow-hidden flex flex-col">
-            {/* New Solid Close Button */}
             <button
               onClick={() => setExpensesModal(false)}
               className="absolute top-4 right-4 bg-white border-2 border-ink rounded-full w-10 h-10 flex items-center justify-center font-dela text-xl hover:bg-red-400 hover:text-white transition-colors z-10"
@@ -195,21 +244,75 @@ export default function Group() {
         </div>
       )}
 
-      {/* --- SETTLEMENT HISTORY MODAL --- */}
+      {/* --- UNIFIED ACTIVITY FEED MODAL --- */}
       {historyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          {/* Added pt-16 here */}
           <div className="bg-paper border-2 border-ink rounded-[32px] p-6 pt-16 max-w-xl w-full shadow-brutal-lg relative max-h-[90vh] overflow-hidden flex flex-col">
-            {/* New Solid Close Button */}
             <button
               onClick={() => setHistoryModal(false)}
               className="absolute top-4 right-4 bg-white border-2 border-ink rounded-full w-10 h-10 flex items-center justify-center font-dela text-xl hover:bg-red-400 hover:text-white transition-colors z-10"
             >
               X
             </button>
-            <h2 className="font-dela text-3xl uppercase mb-2">History</h2>
-            <div className="overflow-y-auto pr-2 pb-4">
-              <SettlementHistory group={group} refreshKey={refreshKey} />
+            <h2 className="font-dela text-3xl uppercase mb-6">
+              Squad Activity
+            </h2>
+
+            <div className="overflow-y-auto pr-2 pb-4 flex flex-col gap-4">
+              {feed.length === 0 ? (
+                <p className="font-space font-bold opacity-60 text-center py-8 border-2 border-ink border-dashed rounded-xl">
+                  No activity yet. It's quiet...
+                </p>
+              ) : (
+                feed.map((item) => {
+                  const isExpense = item.type === "expense";
+                  const actorName = getMemberName(item.actorId);
+
+                  return (
+                    <div
+                      key={`${item.type}-${item.id}`}
+                      className={`border-2 border-ink p-4 rounded-xl shadow-brutal-sm flex justify-between items-center ${isExpense ? "bg-white" : "bg-acid"}`}
+                    >
+                      <div>
+                        <p className="font-space font-bold text-sm sm:text-base leading-tight">
+                          {isExpense ? (
+                            <>
+                              <span className="underline decoration-2">
+                                {actorName}
+                              </span>{" "}
+                              added "{item.description}"
+                            </>
+                          ) : (
+                            <>
+                              <span className="underline decoration-2">
+                                {actorName}
+                              </span>{" "}
+                              paid{" "}
+                              <span className="underline decoration-2">
+                                {getMemberName(item.recipientId)}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        <p className="font-dela text-xl text-ink mt-1">
+                          Rs. {Number(item.amount).toFixed(2)}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() =>
+                          isExpense
+                            ? handleDeleteExpenseFeed(item.id)
+                            : handleDeleteSettlement(item.id)
+                        }
+                        className="text-xs font-space font-bold uppercase underline hover:text-red-500 ml-4 shrink-0"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

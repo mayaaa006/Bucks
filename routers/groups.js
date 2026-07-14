@@ -289,4 +289,54 @@ router.delete("/:id/leave", requireAuth, async (req, res) => {
   }
 });
 
+router.get("/:id/activity", requireAuth, async (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const userId = Number(req.id);
+
+    // Verify membership
+    const memberIds = await getGroupMemberIds(groupId);
+    if (!memberIds.includes(userId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    // Fetch both tables
+    const [expenses, settlements] = await Promise.all([
+      prisma.expense.findMany({ where: { groupId } }),
+      prisma.settlement.findMany({ where: { groupId } }),
+    ]);
+
+    // Format expenses
+    const formattedExpenses = expenses.map((exp) => ({
+      id: exp.id,
+      type: "expense",
+      description: exp.description,
+      amount: exp.amount,
+      actorId: exp.paidBy,
+      createdAt: exp.createdAt,
+    }));
+
+    // Format settlements
+    const formattedSettlements = settlements.map((settle) => ({
+      id: settle.id,
+      type: "settlement",
+      description: "Settled up",
+      amount: settle.amount,
+      actorId: settle.paidBy,
+      recipientId: settle.paidTo,
+      createdAt: settle.createdAt,
+    }));
+
+    // Merge and sort by newest first
+    const activityFeed = [...formattedExpenses, ...formattedSettlements].sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    );
+
+    res.status(200).json({ feed: activityFeed });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 export default router;
