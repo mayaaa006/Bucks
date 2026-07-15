@@ -24,8 +24,8 @@ export default function SettlementHistory({ group, refreshKey }) {
   };
 
   const getMemberName = (userId) => {
-    const name = group?.members.find((m) => m.id === userId)?.name || "Unknown";
-    return name === user?.name ? "You" : name;
+    if (userId === user?.id) return "You";
+    return group?.members.find((m) => m.id === userId)?.name || "Unknown";
   };
 
   if (loading)

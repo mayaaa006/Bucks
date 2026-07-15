@@ -2,14 +2,17 @@ import express from "express";
 import { prisma } from "../lib/prisma.js";
 import requireAuth from "../middleware/auth.js";
 import { getGroupMemberIds } from "../lib/groupHelpers.js";
+import { calculateSplits } from "../lib/calculateSplits.js";
 
 const router = express.Router();
 
 router.post("/groups/:id/expenses", requireAuth, async (req, res) => {
-  const { description, paidBy, splitBetween } = req.body;
+  const { description, paidBy, splitType, splitData } = req.body;
   const groupId = Number(req.params.id);
   const amount = Number(req.body.amount);
+
   const memberIds = await getGroupMemberIds(groupId);
+
   if (!memberIds.includes(paidBy)) {
     return res.status(400).json({
       success: false,
@@ -17,44 +20,53 @@ router.post("/groups/:id/expenses", requireAuth, async (req, res) => {
     });
   }
 
-  const allValid = splitBetween.every((userId) => memberIds.includes(userId));
+  // Extract user ids from splitData, regardless of shape
+  const involvedUserIds =
+    splitType === "equal" ? splitData : splitData.map((entry) => entry.userId);
+
+  const allValid = involvedUserIds.every((userId) =>
+    memberIds.includes(userId),
+  );
   if (!allValid) {
     return res.status(400).json({
       success: false,
-      message:
-        "One or more users in splitBetween are not members of this group",
-    });
-  } else {
-    const expense = await prisma.expense.create({
-      data: {
-        groupId: groupId,
-        description: description,
-        paidBy: paidBy,
-        amount: amount,
-      },
-    });
-    const n = splitBetween.length;
-    const baseShare = Math.floor((amount / n) * 100) / 100; // rounds down to 2 decimals
-    const totalForOthers = baseShare * (n - 1);
-    const firstPersonShare = Number((amount - totalForOthers).toFixed(2));
-
-    const splitsData = splitBetween.map((userId, index) => {
-      const shareAmount = index === 0 ? firstPersonShare : baseShare;
-      return {
-        expenseId: expense.id,
-        userId: userId,
-        amountOwed: shareAmount,
-      };
-    });
-
-    await prisma.expenseSplit.createMany({
-      data: splitsData,
-    });
-    res.status(201).json({
-      expense: expense,
-      splits: splitsData,
+      message: "One or more users in the split are not members of this group",
     });
   }
+
+  let splits;
+  try {
+    splits = calculateSplits(amount, splitType, splitData);
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+
+  const expense = await prisma.expense.create({
+    data: {
+      groupId: groupId,
+      description: description,
+      paidBy: paidBy,
+      amount: amount,
+    },
+  });
+
+  const splitsData = splits.map((split) => ({
+    expenseId: expense.id,
+    userId: split.userId,
+    amountOwed: split.amountOwed,
+  }));
+
+  await prisma.expenseSplit.createMany({
+    data: splitsData,
+  });
+
+  res.status(201).json({
+    expense: expense,
+    splits: splitsData,
+  });
 });
 
 router.get("/groups/:id/expenses", requireAuth, async (req, res) => {

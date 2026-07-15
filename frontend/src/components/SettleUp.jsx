@@ -37,8 +37,8 @@ export default function SettleUp({ group, refreshKey, onSettle }) {
   };
 
   const getMemberName = (userId) => {
-    const name = group?.members.find((m) => m.id === userId)?.name || "Unknown";
-    return name === user?.name ? "You" : name;
+    if (userId === user?.id) return "You";
+    return group?.members.find((m) => m.id === userId)?.name || "Unknown";
   };
 
   const openSettleModal = (tx = null) => {
@@ -238,7 +238,7 @@ export default function SettleUp({ group, refreshKey, onSettle }) {
                 >
                   {group.members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name === user?.name ? "You" : m.name}
+                      {m.id === user?.id ? "You" : m.name}
                     </option>
                   ))}
                 </select>
@@ -259,7 +259,7 @@ export default function SettleUp({ group, refreshKey, onSettle }) {
                 >
                   {group.members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name === user?.name ? "You" : m.name}
+                      {m.id === user?.id ? "You" : m.name}
                     </option>
                   ))}
                 </select>

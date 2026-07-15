@@ -12,30 +12,35 @@ router.post("/signup", async (req, res) => {
   const { name, email, password } = req.body;
   const hash = await bcrypt.hash(password, saltRounds);
 
-  // By unique field
-
   const user = await prisma.user.findUnique({
     where: { email: email },
   });
+
   if (user) {
-    console.log("user alread exists");
+    console.log("user already exists");
     res.status(500).json({
       success: false,
       message: "User already exists",
     });
   } else {
-    const user = await prisma.user.create({
+    const newUser = await prisma.user.create({
       data: {
         email: email,
         name: name,
         password: hash,
       },
     });
-    const token = createToken(user);
+    const token = createToken(newUser);
     res.cookie("token", token, { httpOnly: true });
     res.status(200).json({
       success: true,
       message: "User data added successfully",
+      // FIX: Send the user data back to the frontend
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+      },
     });
   }
 });
@@ -46,31 +51,36 @@ router.post("/login", async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { email: email },
   });
+
   if (user) {
     const result = await bcrypt.compare(password, user.password);
 
     if (result) {
-      // Passwords match
       const token = createToken(user);
       res.cookie("token", token, { httpOnly: true });
       console.log("Access granted!");
       res.status(200).json({
         success: true,
-        message: "User data retrived successfully",
+        message: "User data retrieved successfully",
+        // FIX: Send the user data back to the frontend
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+        },
       });
     } else {
-      // Passwords do not match
       console.log("Access denied! Invalid credentials.");
       res.status(401).json({
         success: false,
-        message: "invalid ceridentials",
+        message: "invalid credentials",
       });
     }
   } else {
     console.log("Access denied! Invalid credentials.");
     res.status(401).json({
       success: false,
-      message: "invalid ceridentials",
+      message: "invalid credentials",
     });
   }
 });
@@ -82,8 +92,14 @@ router.get("/me", requireAuth, async (req, res) => {
     where: { id: id },
   });
 
-  res.send({ user: user.name, email: user.email });
+  // FIX: Change 'user' to 'name' so the keys match the React state
+  res.send({
+    id: id,
+    name: user.name,
+    email: user.email,
+  });
 });
+
 router.post("/logout", (req, res) => {
   res.clearCookie("token");
 

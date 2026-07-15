@@ -111,6 +111,7 @@ router.get("/:id", requireAuth, async (req, res) => {
     id: group.id,
     name: group.name,
     inviteCode: group.inviteCode,
+    createdBy: group.createdBy,
     members: members,
   });
 });

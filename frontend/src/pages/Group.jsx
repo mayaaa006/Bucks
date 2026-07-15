@@ -1,16 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useContext } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../api/axios";
 import Button from "../components/Button";
 import Balances from "../components/Balances";
 import SettleUp from "../components/SettleUp";
 import Expenses from "../components/Expenses";
+import { AuthContext } from "../context/AuthContext";
 // Removed SettlementHistory since we are building the Unified Feed directly in here!
 
 export default function Group() {
   const { id } = useParams();
   const navigate = useNavigate();
-
+  const { user } = useContext(AuthContext);
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,7 +72,24 @@ export default function Group() {
       );
     }
   };
+  const handleDeleteGroup = async () => {
+    if (
+      !window.confirm(
+        "WARNING: This will permanently delete the squad and all history. Are you sure?",
+      )
+    )
+      return;
 
+    setLeaveError("");
+    try {
+      await api.delete(`/api/groups/${group.id}`);
+      navigate("/dashboard");
+    } catch (err) {
+      setLeaveError(
+        err.response?.data?.message || "Failed to delete the group.",
+      );
+    }
+  };
   // NEW: Delete Handlers for the Feed
   const handleDeleteSettlement = async (settlementId) => {
     if (!window.confirm("Delete this payment record?")) return;
@@ -99,13 +117,11 @@ export default function Group() {
       alert("Failed to delete expense.");
     }
   };
-
-  // Helper to resolve names for the feed
   const getMemberName = (userId) => {
+    if (userId === user?.id) return "You";
     const member = group?.members.find((m) => m.id === userId);
     return member ? member.name : "Unknown";
   };
-
   if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center font-dela text-3xl uppercase">
@@ -177,12 +193,27 @@ export default function Group() {
               </div>
             )}
 
-            <button
-              onClick={handleLeaveGroup}
-              className="mt-auto font-space font-bold uppercase text-xs border-2 border-ink bg-white py-3 rounded-xl hover:bg-red-500 hover:text-white transition-colors shadow-brutal-sm"
-            >
-              Leave Squad
-            </button>
+            {/* BUTTON LOGIC: Creator sees both Delete and Leave. Members just see Leave. */}
+            <div className="mt-auto flex flex-col gap-3">
+              {/* UPDATE THIS LINE TO BE ULTRA-STRICT */}
+              {group?.createdBy &&
+                user?.id &&
+                Number(group.createdBy) === Number(user.id) && (
+                  <button
+                    onClick={handleDeleteGroup}
+                    className="w-full font-space font-bold uppercase text-xs border-2 border-red-500 bg-red-50 text-red-600 py-3 rounded-xl hover:bg-red-500 hover:text-white transition-colors shadow-brutal-sm"
+                  >
+                    Delete Squad
+                  </button>
+                )}
+
+              <button
+                onClick={handleLeaveGroup}
+                className="w-full font-space font-bold uppercase text-xs border-2 border-ink bg-white py-3 rounded-xl hover:bg-ink hover:text-white transition-colors shadow-brutal-sm"
+              >
+                Leave Squad
+              </button>
+            </div>
           </div>
 
           <SettleUp
