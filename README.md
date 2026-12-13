@@ -127,12 +127,6 @@ npm run dev
 The frontend runs on Vite's default port (`5173`). Make sure the API base URL in the frontend's Axios instance points to your backend.
 
 ## Roadmap
-
-- [ ] Logout
-- [ ] Extra split types: exact amounts, percentages, shares
-- [ ] Edit expense
-- [ ] Empty, loading and error states
-- [ ] Unit tests for `calculateBalances` and `simplifyDebts`
 - [ ] Dockerize (Dockerfile + docker-compose for app and Postgres)
 - [ ] CI with GitHub Actions (lint and tests on every push)
 - [ ] Deployment
