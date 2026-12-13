@@ -77,7 +77,6 @@ All routes except signup/login require `Authorization: Bearer <token>`.
 | DELETE | `/settlements/:id`             | Delete a settlement                          |
 | GET    | `/groups/:id/activity`         | Unified expense + settlement feed            |
 
-> Adjust this table to match your actual route paths.
 
 ## Project Structure
 
